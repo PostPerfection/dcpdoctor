@@ -5,6 +5,8 @@ use std::process::Command;
 
 use serde::Serialize;
 
+use crate::studio::{ffprobe_number, ffprobe_output};
+
 // a run that succeeded has to leave stderr clean
 const QUIET_LOG_LEVEL: [&str; 2] = ["-v", "error"];
 
@@ -145,23 +147,20 @@ fn essence_kind(path: &Path) -> EssenceKind {
 
 // counted off the file ffmpeg wrote
 fn frames_written(picture: &Path) -> u32 {
-    let output = Command::new("ffprobe")
-        .args(QUIET_LOG_LEVEL)
-        .args([
+    let probe = ffprobe_output(
+        &[
+            "-v",
+            "quiet",
             "-count_packets",
             "-select_streams",
             "v:0",
             "-show_entries",
             "stream=nb_read_packets",
             "-of",
-            "default=noprint_wrappers=1:nokey=1",
-        ])
-        .arg(crate::studio::ffmpeg_path_argument(picture))
-        .output();
-
-    output
-        .ok()
-        .filter(|output| output.status.success())
-        .and_then(|output| String::from_utf8_lossy(&output.stdout).trim().parse().ok())
-        .unwrap_or(0)
+            "default=noprint_wrappers=1",
+        ],
+        picture,
+    )
+    .unwrap_or_default();
+    ffprobe_number(&probe, "nb_read_packets").unwrap_or(0)
 }

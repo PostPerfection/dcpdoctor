@@ -1476,7 +1476,7 @@ pub(crate) fn ffmpeg_path_argument(path: &Path) -> PathBuf {
 
 /// Run ffprobe and return stdout plus stderr, or the reason it could not run.
 // the path goes in as its own argument, so a quote or a $(...) in it stays a filename
-fn ffprobe_output(args: &[&str], path: &Path) -> Result<String, String> {
+pub(crate) fn ffprobe_output(args: &[&str], path: &Path) -> Result<String, String> {
     let output = std::process::Command::new("ffprobe")
         .args(args)
         .arg(ffmpeg_path_argument(path))
@@ -1487,14 +1487,14 @@ fn ffprobe_output(args: &[&str], path: &Path) -> Result<String, String> {
     Ok(text)
 }
 
-fn ffprobe_entry<'a>(probe: &'a str, key: &str) -> Option<&'a str> {
+pub(crate) fn ffprobe_entry<'a>(probe: &'a str, key: &str) -> Option<&'a str> {
     probe.lines().find_map(|line| {
         let (name, value) = line.split_once('=')?;
         (name == key).then_some(value.trim())
     })
 }
 
-fn ffprobe_number<T: std::str::FromStr>(probe: &str, key: &str) -> Option<T> {
+pub(crate) fn ffprobe_number<T: std::str::FromStr>(probe: &str, key: &str) -> Option<T> {
     ffprobe_entry(probe, key)?.parse().ok()
 }
 
@@ -1521,7 +1521,7 @@ fn find_cpl(dcp_dir: &Path) -> Option<PathBuf> {
     None
 }
 
-fn parse_frame_rate(output: &str) -> Option<f64> {
+pub(crate) fn parse_frame_rate(output: &str) -> Option<f64> {
     let trimmed = output.trim();
     if let Some((num, den)) = trimmed.split_once('/') {
         let n: f64 = num.parse().ok()?;

@@ -1,9 +1,10 @@
 //! IMF platform compliance checking (Netflix, Disney+, Amazon, Apple TV+, etc.).
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use serde::Serialize;
+
+use crate::studio::{ffprobe_entry, ffprobe_number, ffprobe_output, parse_frame_rate};
 
 /// Target platform for compliance checking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -164,8 +165,8 @@ fn check_resolution(
     };
 
     if let Some(video_path) = video {
-        let output = Command::new("ffprobe")
-            .args([
+        let probe = ffprobe_output(
+            &[
                 "-v",
                 "quiet",
                 "-select_streams",
@@ -173,20 +174,18 @@ fn check_resolution(
                 "-show_entries",
                 "stream=width,height",
                 "-of",
-                "csv=p=0",
-            ])
-            .arg(crate::studio::ffmpeg_path_argument(video_path))
-            .output();
+                "default=noprint_wrappers=1",
+            ],
+            video_path,
+        )
+        .unwrap_or_default();
 
-        if let Ok(o) = output {
-            let s = String::from_utf8_lossy(&o.stdout);
-            let parts: Vec<&str> = s.trim().split(',').collect();
-            if parts.len() == 2 {
-                let w: u32 = parts[0].parse().unwrap_or(0);
-                let h: u32 = parts[1].parse().unwrap_or(0);
-                check.actual_value = format!("{w}x{h}");
-                check.passed = w <= max_w && h <= max_h;
-            }
+        if let (Some(w), Some(h)) = (
+            ffprobe_number::<u32>(&probe, "width"),
+            ffprobe_number::<u32>(&probe, "height"),
+        ) {
+            check.actual_value = format!("{w}x{h}");
+            check.passed = w <= max_w && h <= max_h;
         }
     }
 
@@ -206,8 +205,8 @@ fn check_framerate(result: &mut ImfComplianceResult, video: Option<&Path>, allow
     };
 
     if let Some(video_path) = video {
-        let output = Command::new("ffprobe")
-            .args([
+        let probe = ffprobe_output(
+            &[
                 "-v",
                 "quiet",
                 "-select_streams",
@@ -215,23 +214,15 @@ fn check_framerate(result: &mut ImfComplianceResult, video: Option<&Path>, allow
                 "-show_entries",
                 "stream=r_frame_rate",
                 "-of",
-                "csv=p=0",
-            ])
-            .arg(crate::studio::ffmpeg_path_argument(video_path))
-            .output();
+                "default=noprint_wrappers=1",
+            ],
+            video_path,
+        )
+        .unwrap_or_default();
 
-        if let Ok(o) = output {
-            let s = String::from_utf8_lossy(&o.stdout).trim().to_string();
-            let parts: Vec<&str> = s.split('/').collect();
-            if parts.len() == 2 {
-                let num: f64 = parts[0].parse().unwrap_or(0.0);
-                let den: f64 = parts[1].parse().unwrap_or(1.0);
-                if den > 0.0 {
-                    let fps = num / den;
-                    check.actual_value = format!("{fps:.3} fps");
-                    check.passed = allowed.iter().any(|a| (fps - a).abs() < 0.01);
-                }
-            }
+        if let Some(fps) = ffprobe_entry(&probe, "r_frame_rate").and_then(parse_frame_rate) {
+            check.actual_value = format!("{fps:.3} fps");
+            check.passed = allowed.iter().any(|a| (fps - a).abs() < 0.01);
         }
     }
 
