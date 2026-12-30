@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- **A subtitle or closed caption track shorter or longer than its reel is an error in SMPTE packages**: only sound and auxiliary data were compared with the picture, so a package DCP-o-matic's verifier rejects with "All assets in a reel do not have the same duration" passed. The code is `cpl_mismatched_durations`.
 - **Picture frames over 16 MiB are read**: a lossless UHD frame can be 40 MB, and the codestream scan, the bitrate measurement and the picture sample check stopped at 16 MiB. The read buffer now follows the picture size.
 - **ffprobe fields are read by name in the IMF platform checks**: ffprobe can list a stream twice, and the resolution and frame rate checks then read no value. The frame count after an extraction is read the same way.
 - **XSD validation runs from a schema folder whose path has a space**: libxml2 splits `XML_CATALOG_FILES` on spaces, so under `C:\Program Files` or `/usr/lib/DCP Wizard` the catalog never loaded and the PKL schema failed on its xmldsig import. The catalog is now passed as a `file://` URL. The schema lookup also checks `/usr/lib/DCP Wizard/schemas`, where the DCP Wizard Linux packages install the XSDs.

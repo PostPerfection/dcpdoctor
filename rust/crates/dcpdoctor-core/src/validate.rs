@@ -917,6 +917,33 @@ pub fn verify_dcp_with_progress(
                 });
             }
 
+            // ST 429-2 exempts timed text from equal durations, Bv2.1 does not
+            if dcp.standard == crate::Standard::Smpte && reel.picture.duration > 0 {
+                let captions = reel
+                    .closed_captions
+                    .iter()
+                    .map(|caption| (TimedTextKind::ClosedCaption, caption));
+                for (kind, asset) in
+                    std::iter::once((TimedTextKind::Subtitle, &reel.subtitle)).chain(captions)
+                {
+                    if asset.duration > 0 && asset.duration != reel.picture.duration {
+                        result.add(
+                            Note::error(
+                                Code::CplMismatchedDurations,
+                                format!(
+                                    "Reel {} {} lasts {} frames and the picture {}, Bv2.1 needs every asset in a reel to have the same duration",
+                                    reel.id,
+                                    kind.label(),
+                                    asset.duration,
+                                    reel.picture.duration
+                                ),
+                            )
+                            .with_file(cpl_path),
+                        );
+                    }
+                }
+            }
+
             // ST 429-2:2020 §8.1: "The composition shall have an Edit Rate of
             // 24/1, 25/1, 30/1, 48/1, 50/1 or 60/1." Read off the picture, which
             // §9.6.1 makes identical across every picture asset.
@@ -1968,6 +1995,87 @@ mod tests {
                 .any(|n| n.code == Code::IsdcfNamingViolation && n.message.contains("empty")),
             "an empty ContentTitleText must fire, got: {notes:?}"
         );
+    }
+
+    fn timed_text_duration_notes(
+        standard: crate::Standard,
+        subtitle_frames: u32,
+        caption_frames: u32,
+    ) -> Vec<Note> {
+        let (asset_map_namespace, cpl_namespace) = match standard {
+            crate::Standard::Interop => (
+                "http://www.digicine.com/PROTO-ASDCP-AM-20040311#",
+                "http://www.digicine.com/PROTO-ASDCP-CPL-20040511#",
+            ),
+            _ => (
+                "http://www.smpte-ra.org/schemas/429-9/2007/AM",
+                "http://www.smpte-ra.org/schemas/429-7/2006/CPL",
+            ),
+        };
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("ASSETMAP.xml"),
+            format!(
+                r#"<?xml version="1.0"?>
+<AssetMap xmlns="{asset_map_namespace}">
+  <Id>urn:uuid:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee</Id>
+  <AssetList>
+    <Asset><Id>urn:uuid:cccccccc-0000-0000-0000-000000000000</Id>
+      <ChunkList><Chunk><Path>cpl.xml</Path></Chunk></ChunkList></Asset>
+  </AssetList>
+</AssetMap>"#
+            ),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("cpl.xml"),
+            format!(
+                r#"<?xml version="1.0"?>
+<CompositionPlaylist xmlns="{cpl_namespace}">
+  <Id>urn:uuid:96558952-39b8-42d3-825e-9ddd31298219</Id>
+  <ContentTitleText>t</ContentTitleText>
+  <ReelList><Reel><Id>urn:uuid:b353da2a-703e-4d3f-8fcd-659930713ece</Id>
+    <AssetList>
+      <MainPicture><Id>urn:uuid:f76deec8-ab85-4f05-973d-089b67a55e5f</Id><EditRate>24 1</EditRate><IntrinsicDuration>1080</IntrinsicDuration><Duration>1080</Duration></MainPicture>
+      <MainSubtitle><Id>urn:uuid:11111111-2222-3333-4444-555555555555</Id><EditRate>24 1</EditRate><IntrinsicDuration>{subtitle_frames}</IntrinsicDuration><Duration>{subtitle_frames}</Duration></MainSubtitle>
+      <tt:ClosedCaption xmlns:tt="http://www.smpte-ra.org/schemas/429-12/2008/TT"><Id>urn:uuid:22222222-2222-3333-4444-555555555555</Id><EditRate>24 1</EditRate><IntrinsicDuration>{caption_frames}</IntrinsicDuration><Duration>{caption_frames}</Duration></tt:ClosedCaption>
+    </AssetList>
+  </Reel></ReelList>
+</CompositionPlaylist>"#
+            ),
+        )
+        .unwrap();
+        let mut notes = notes_of(dir.path());
+        notes.retain(|note| note.code == Code::CplMismatchedDurations);
+        notes
+    }
+
+    #[test]
+    fn timed_text_shorter_than_the_picture_is_an_error_in_smpte() {
+        let notes = timed_text_duration_notes(crate::Standard::Smpte, 428, 428);
+        assert_eq!(notes.len(), 2, "subtitle and closed caption: {notes:?}");
+        for note in &notes {
+            assert_eq!(note.severity, Severity::Error);
+            assert!(
+                note.message.contains("428") && note.message.contains("1080"),
+                "{note:?}"
+            );
+        }
+
+        let caption_only = timed_text_duration_notes(crate::Standard::Smpte, 1080, 428);
+        assert_eq!(caption_only.len(), 1, "{caption_only:?}");
+    }
+
+    #[test]
+    fn timed_text_as_long_as_the_picture_draws_no_duration_note() {
+        let notes = timed_text_duration_notes(crate::Standard::Smpte, 1080, 1080);
+        assert!(notes.is_empty(), "{notes:?}");
+    }
+
+    #[test]
+    fn interop_timed_text_may_be_shorter_than_the_picture() {
+        let notes = timed_text_duration_notes(crate::Standard::Interop, 428, 428);
+        assert!(notes.is_empty(), "{notes:?}");
     }
 
     /// ST 429-2 §8.1 is a plain "shall", so it must not need --strict.
