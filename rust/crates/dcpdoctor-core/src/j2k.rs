@@ -671,10 +671,6 @@ pub(crate) fn frame_to_timecode(frame: u32, fps: u32) -> String {
     )
 }
 
-/// Frame buffer for reading picture essence. DCI caps a frame near 1.3 MB (2K)
-/// and 2.6 MB (4K), so this is headroom for a non-conformant asset too.
-pub(crate) const FRAME_BUFFER_BYTES: usize = 16 * 1024 * 1024;
-
 /// Distinct findings one asset's scan reports before it stops collecting. A
 /// stream that is wrong in one way is wrong that way on every frame, so this
 /// only bounds pathological essence.
@@ -1182,7 +1178,7 @@ pub fn check_picture_j2k_mxf_with_progress(
     };
 
     let mut findings = CodestreamFindings::default();
-    let mut buf = vec![0u8; FRAME_BUFFER_BYTES];
+    let mut buf = postkit::j2k::codestream_read_buffer(width, desc.stored_height);
     let mut scanned = 0u32;
     let mut scan: Option<PictureScanState> = None;
     let mut report = |done| {

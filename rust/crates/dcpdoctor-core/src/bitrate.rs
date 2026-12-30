@@ -13,9 +13,6 @@ use crate::j2k::{PictureEssenceFamily, PictureEssenceReader};
 use crate::kdm::ContentKeys;
 use crate::{Code, Note};
 
-/// DCI caps a frame near 1.3 MB (2K) / 2.6 MB (4K); 16 MiB is safe headroom.
-const FRAME_BUFFER_BYTES: usize = 16 * 1024 * 1024;
-
 /// Peak bitrate above this fraction of the limit is reported as a warning.
 const NEAR_LIMIT_FRACTION: f64 = 0.95;
 
@@ -114,7 +111,7 @@ fn measure_frames(
     }
 
     let eyes = reader.eyes();
-    let mut buffer = vec![0u8; FRAME_BUFFER_BYTES];
+    let mut buffer = postkit::j2k::codestream_read_buffer(stats.width, stats.height);
     let mut min_frame_bytes = u64::MAX;
     let mut smallest_eye_frame_bytes = u64::MAX;
     let mut smallest_eye_frame_index = 0u32;
@@ -453,6 +450,18 @@ mod tests {
         let notes = report_measured_bitrate(&stats, &path);
         assert_eq!(notes.len(), 1);
         assert_eq!(notes[0].severity, crate::Severity::Info);
+    }
+
+    #[test]
+    fn a_lossless_uhd_track_measures_its_largest_frame() {
+        const LOSSLESS_UHD_FRAME_BYTES: usize = 40_000_000;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("picture_as02_lossless.mxf");
+        write_as02_mxf(&path, 3840, 2160, LOSSLESS_UHD_FRAME_BYTES);
+
+        let stats = measure(&path);
+        assert_eq!(stats.max_frame_bytes, LOSSLESS_UHD_FRAME_BYTES as u64);
+        assert_eq!(stats.frame_count, FRAMES);
     }
 
     /// Codestream shape of the encrypted fixture's frames, and the CPL its KDM is

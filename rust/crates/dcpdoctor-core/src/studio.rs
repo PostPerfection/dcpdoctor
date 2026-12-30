@@ -498,10 +498,10 @@ pub(crate) fn walk_sampled_frames(
         .ok_or_else(|| "the track file path is not UTF-8".to_string())?;
     let mut reader = crate::j2k::PictureEssenceReader::open(path_text, family)
         .ok_or_else(|| "asdcplib would not open the file as picture essence".to_string())?;
-    let duration = reader
+    let picture = reader
         .picture_descriptor()
-        .map_err(|e| format!("the picture descriptor would not read: {e}"))?
-        .container_duration;
+        .map_err(|e| format!("the picture descriptor would not read: {e}"))?;
+    let duration = picture.container_duration;
     if duration == 0 {
         return Err("the picture track holds no frames".into());
     }
@@ -511,7 +511,8 @@ pub(crate) fn walk_sampled_frames(
     let frame_path = scratch.path().join("sample.j2c");
 
     let eye = reader.eyes()[0];
-    let mut buffer = vec![0u8; crate::j2k::FRAME_BUFFER_BYTES];
+    let mut buffer =
+        postkit::j2k::codestream_read_buffer(picture.stored_width, picture.stored_height);
     let wanted = duration.min(SAMPLED_FRAMES_PER_TRACK);
     for step in 0..wanted {
         let index = step * duration / wanted;
