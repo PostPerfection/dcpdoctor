@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- **Findings that are errors in DCP-o-matic's verifier are errors here**: they were warnings, so the package still passed. In SMPTE packages: no `<Hash>` on a CPL's track file, a PKL title that is not its only CPL's, no CPL AnnotationText, CompositionMetadataAsset, VersionNumber or ContentVersion, a language tag that is not RFC 5646, and a subtitle without Language. In every package: a reel under one second, a sample rate other than 48 or 96 kHz, a picture size or frame rate outside Bv2.1, an unknown ContentKind, an Interop font that is not in the package, and a codestream with the wrong code-block size, wavelet levels, bit depth or tile-parts. With `--strict`, a feature without FFMC or FFEC is an error too.
+- **Findings that are errors in DCP-o-matic's verifier are errors here**: they were warnings, so the package still passed. In SMPTE packages: no `<Hash>` on a CPL's track file, a PKL title that is not its only CPL's, no CPL AnnotationText, CompositionMetadataAsset, VersionNumber or ContentVersion, a language tag that is not RFC 5646, and a subtitle without Language. In every package: a reel under one second, a sample rate other than 48 or 96 kHz, a picture size outside Bv2.1, a frame rate over 60 fps, an unknown ContentKind, an Interop font that is not in the package, and a codestream with the wrong code-block size, wavelet levels, bit depth or tile-parts. With `--strict`, a feature without FFMC or FFEC and a frame rate outside Bv2.1, 50 fps included, are errors too. Without it 50 fps is a warning, because ST 429-2 permits the rate.
 - **64x64 code-blocks are an error**: only 32x32 is valid in a DCP.
 
 ### Fixed
