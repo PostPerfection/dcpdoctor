@@ -11,7 +11,7 @@ pub fn check_bv21_compliance(dcp_dir: &Path, standard: Standard) -> Vec<Note> {
 
     if standard != Standard::Smpte {
         notes.push(Note {
-            severity: Severity::Warning,
+            severity: Severity::Error,
             code: Code::SmpteNamespaceWrong,
             message: "BV2.1 requires SMPTE standard; this DCP uses Interop".into(),
             file: path_buf,
@@ -80,7 +80,7 @@ pub fn check_bv21_compliance(dcp_dir: &Path, standard: Standard) -> Vec<Note> {
             // ContentVersion required
             if !content.contains("<ContentVersion>") {
                 notes.push(Note {
-                    severity: Severity::Warning,
+                    severity: Severity::Error,
                     code: Code::MissingRequiredElement,
                     message: "BV2.1 requires ContentVersion in CPL".into(),
                     file: cpl_path.clone(),
@@ -120,7 +120,7 @@ pub fn check_bv21_compliance(dcp_dir: &Path, standard: Standard) -> Vec<Note> {
                         fps == 24.0 || fps == 25.0 || fps == 30.0 || fps == 48.0 || fps == 60.0;
                     if !valid {
                         notes.push(Note {
-                            severity: Severity::Warning,
+                            severity: Severity::Error,
                             code: Code::CplInvalidEditRate,
                             message: format!(
                                 "BV2.1: EditRate {} {} is not an approved rate",

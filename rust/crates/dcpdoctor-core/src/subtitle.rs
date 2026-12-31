@@ -311,7 +311,11 @@ fn check_structure(xml: &str, file: &Path, standard: Standard, notes: &mut Vec<N
         ));
     }
     if !scan.has_language {
-        notes.push(warn(Code::MissingRequiredElement, "Missing Language", file));
+        let mut note = warn(Code::MissingRequiredElement, "Missing Language", file);
+        if standard == Standard::Smpte {
+            note.severity = Severity::Error;
+        }
+        notes.push(note);
     }
     if !scan.has_load_font {
         // ST 428-7:2014: when one or more Text elements are present, at least one
@@ -964,8 +968,14 @@ fn glyph_notes(
             }
             Some(_) => continue,
         };
+        let is_interop_font = scan.fonts[id].urn.is_none();
+        let severity = if is_interop_font && font_bytes[id].is_none() {
+            Severity::Error
+        } else {
+            Severity::Warning
+        };
         notes.push(Note {
-            severity: Severity::Warning,
+            severity,
             code: Code::SubtitleFontMissing,
             message: format!("glyph coverage did not run for font '{id}': {problem}"),
             file: Some(file.to_path_buf()),

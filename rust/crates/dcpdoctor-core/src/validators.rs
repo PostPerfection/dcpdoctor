@@ -673,7 +673,7 @@ pub fn check_cpl_metadata_asset(cpl_path: &Path, standard: Standard) -> Vec<Note
 
     let Some(metadata) = essence_block(&content, &[COMPOSITION_METADATA_ASSET]) else {
         return vec![
-            Note::warning(
+            Note::error(
                 Code::MissingRequiredElement,
                 "SMPTE CPL has no <CompositionMetadataAsset>",
             )
@@ -682,7 +682,7 @@ pub fn check_cpl_metadata_asset(cpl_path: &Path, standard: Standard) -> Vec<Note
     };
     if extract_ns_tag(metadata, "VersionNumber").is_none_or(|v| v.is_empty()) {
         return vec![
-            Note::warning(
+            Note::error(
                 Code::MissingRequiredElement,
                 "CPL <CompositionMetadataAsset> has no <VersionNumber>",
             )
@@ -864,7 +864,7 @@ pub fn check_cpl_languages(cpl_path: &Path, standard: Standard) -> Vec<Note> {
 
     let mut invalid = |element: &str, value: &str| {
         notes.push(
-            Note::warning(
+            Note::error(
                 Code::CplInvalidLanguage,
                 format!("<{element}> value '{value}' is not a valid RFC 5646 tag"),
             )
@@ -1286,17 +1286,17 @@ pub fn check_markers(cpl_path: &Path, strict: bool) -> Vec<Note> {
             .captures(&content)
             .is_some_and(|c| c[1].trim().eq_ignore_ascii_case("feature"));
         let mut required = vec![
-            ("FFOC", "First Frame of Composition"),
-            ("LFOC", "Last Frame of Composition"),
+            ("FFOC", "First Frame of Composition", Severity::Warning),
+            ("LFOC", "Last Frame of Composition", Severity::Warning),
         ];
         if is_feature {
-            required.push(("FFMC", "First Frame of Moving Content"));
-            required.push(("FFEC", "First Frame of End Credits"));
+            required.push(("FFMC", "First Frame of Moving Content", Severity::Error));
+            required.push(("FFEC", "First Frame of End Credits", Severity::Error));
         }
-        for (label, desc) in &required {
+        for (label, desc, severity) in &required {
             if !found_markers.contains(*label) {
                 notes.push(Note {
-                    severity: Severity::Warning,
+                    severity: *severity,
                     code: Code::MarkerMissing,
                     message: format!("Required marker missing: {label} ({desc})"),
                     file: Some(cpl_path.to_path_buf()),
@@ -1317,7 +1317,7 @@ pub fn check_markers(cpl_path: &Path, strict: bool) -> Vec<Note> {
             ("LFMC", "Last Frame of Moving Content"),
         ];
         for (label, desc) in recommended {
-            if required.iter().any(|(r, _)| *r == label) {
+            if required.iter().any(|(r, _, _)| *r == label) {
                 continue;
             }
             if !found_markers.contains(label) {
@@ -1670,7 +1670,7 @@ pub fn check_cpl_metadata(cpl_path: &Path, standard: Standard) -> Vec<Note> {
     }
     if standard == Standard::Smpte && !has("ContentVersion") {
         notes.push(
-            Note::info(
+            Note::error(
                 Code::MissingRequiredElement,
                 "SMPTE CPL missing ContentVersion metadata",
             )
@@ -2836,7 +2836,7 @@ pub fn check_reel_duration(cpl_path: &Path) -> Vec<Note> {
     for (i, seconds) in reel_seconds(cpl_path) {
         if is_under_st_429_7_minimum(seconds) {
             notes.push(
-                Note::warning(
+                Note::error(
                     Code::ReelTooShort,
                     format!(
                         "Reel {} is {seconds:.2}s long, shorter than the SMPTE ST 429-7 minimum of 1s",
@@ -3965,17 +3965,17 @@ mod tests {
         for label in ["FFMC", "FFEC"] {
             assert!(
                 notes.iter().any(|n| n.code == Code::MarkerMissing
-                    && n.severity == Severity::Warning
+                    && n.severity == Severity::Error
                     && n.message.contains(label)),
-                "a feature must warn {label} missing, got: {notes:?}"
+                "a feature without {label} is an error, got: {notes:?}"
             );
         }
         let test_kind = write_cpl(&kind_cpl("test"));
         assert!(
             !check_markers(test_kind.path(), true)
                 .iter()
-                .any(|n| n.severity == Severity::Warning && n.code == Code::MarkerMissing),
-            "a test composition with FFOC/LFOC must draw no required-marker warning"
+                .any(|n| n.severity != Severity::Info && n.code == Code::MarkerMissing),
+            "a test composition with FFOC/LFOC must draw no required-marker finding"
         );
     }
 

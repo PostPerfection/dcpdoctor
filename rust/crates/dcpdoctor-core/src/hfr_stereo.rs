@@ -53,7 +53,7 @@ pub fn check_hfr_compliance(cpl_path: &Path) -> Vec<Note> {
 
         if fps > 60.0 {
             notes.push(Note {
-                severity: Severity::Warning,
+                severity: Severity::Error,
                 code: Code::CplInvalidEditRate,
                 message: format!(
                     "Frame rate {} fps exceeds DCI maximum (60fps for 2K, 48fps for 4K)",
@@ -86,7 +86,7 @@ pub fn check_hfr_compliance(cpl_path: &Path) -> Vec<Note> {
         let bv21_rate = fps == 48.0 || fps == 60.0;
         if !bv21_rate {
             notes.push(Note {
-                severity: Severity::Warning,
+                severity: Severity::Error,
                 code: Code::CplInvalidEditRate,
                 message: format!(
                     "Frame rate {} fps is HFR but not a BV2.1 approved rate (48 or 60)",

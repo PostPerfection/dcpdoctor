@@ -245,22 +245,21 @@ pub fn validate_j2k_dci(info: &J2kCodestreamInfo) -> Vec<Note> {
 
     // DCI requires 5 or 6 decomposition levels
     if info.decomposition_levels > 0 && !(5..=6).contains(&info.decomposition_levels) {
-        notes.push(Note::warning(
+        notes.push(Note::error(
             Code::J2kInvalidProfile,
             format!(
-                "DCI typically requires 5-6 decomposition levels; found {}",
+                "DCI requires 5 or 6 decomposition levels; found {}",
                 info.decomposition_levels
             ),
         ));
     }
 
-    // DCI requires code-block size 32x32 or 64x64 (exp = 3 or 4 → size = 2^(exp+2))
     if info.codeblock_width_exp > 0 {
         let (cb_w, cb_h) = info.codeblock_size();
-        if !matches!((cb_w, cb_h), (32, 32) | (64, 64)) {
-            notes.push(Note::warning(
+        if (cb_w, cb_h) != (32, 32) {
+            notes.push(Note::error(
                 Code::J2kInvalidProfile,
-                format!("Non-standard code-block size: {cb_w}x{cb_h} (DCI uses 32x32)"),
+                format!("DCI requires 32x32 code-blocks; found {cb_w}x{cb_h}"),
             ));
         }
     }
@@ -275,10 +274,10 @@ pub fn validate_j2k_dci(info: &J2kCodestreamInfo) -> Vec<Note> {
 
     // Bit depth: DCI is 12 bits per component
     if info.bit_depth > 0 && info.bit_depth != 12 {
-        notes.push(Note::warning(
+        notes.push(Note::error(
             Code::J2kInvalidProfile,
             format!(
-                "DCI standard uses 12 bits per component; found {}",
+                "DCI requires 12 bits per component; found {}",
                 info.bit_depth
             ),
         ));
@@ -605,10 +604,10 @@ pub fn validate_cinema_j2k(data: &[u8], fps: f64) -> Vec<Note> {
         .unwrap_or_default();
     let expected_parts = if is_4k { 6 } else { 3 };
     if !parts.is_empty() && parts.len() != expected_parts {
-        notes.push(Note::warning(
+        notes.push(Note::error(
             Code::J2kInvalidProfile,
             format!(
-                "DCI {label} uses {expected_parts} tile-parts; codestream has {}",
+                "DCI {label} requires {expected_parts} tile-parts; codestream has {}",
                 parts.len()
             ),
         ));

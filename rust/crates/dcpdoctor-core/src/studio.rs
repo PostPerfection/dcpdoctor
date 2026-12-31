@@ -695,7 +695,7 @@ pub fn check_color_compliance(info: &ColorInfo, mxf_path: &Path) -> Vec<Note> {
 
     if info.bit_depth != 12 && info.detected_space != ColorSpace::Unknown {
         notes.push(Note {
-            severity: Severity::Warning,
+            severity: Severity::Error,
             code: Code::J2kInvalidProfile,
             message: format!(
                 "Bit depth {} - DCI standard requires 12-bit {}",
@@ -1037,9 +1037,10 @@ pub fn check_content_type_compliance(info: &ContentTypeInfo, dcp_dir: &Path) -> 
         });
     }
 
-    if info.detected_type == ContentType::Unknown && info.has_content_kind {
+    let kind = info.content_kind.to_lowercase();
+    if info.has_content_kind && !crate::validate::VALID_CONTENT_KINDS.contains(&kind.as_str()) {
         notes.push(Note {
-            severity: Severity::Warning,
+            severity: Severity::Error,
             code: Code::CplInvalidContentKind,
             message: format!("Non-standard ContentKind value: {}", info.content_kind),
             file,
@@ -1149,6 +1150,7 @@ pub enum DciContainer {
     Flat4k,
     Scope4k,
     Full4k,
+    Mpeg2Hd,
 }
 
 /// Resolution info for picture content.
@@ -1176,7 +1178,7 @@ pub fn detect_resolution(mxf_path: &Path) -> ResolutionInfo {
             "-select_streams",
             "v:0",
             "-show_entries",
-            "stream=width,height",
+            "stream=codec_name,width,height",
             "-of",
             "default=noprint_wrappers=1",
         ],
@@ -1212,6 +1214,11 @@ pub fn detect_resolution(mxf_path: &Path) -> ResolutionInfo {
         (3996, 2160) => DciContainer::Flat4k,
         (4096, 1716) => DciContainer::Scope4k,
         (4096, 2160) => DciContainer::Full4k,
+        crate::validate::MPEG2_PICTURE_SIZE
+            if ffprobe_entry(&probe, "codec_name") == Some(crate::mxf::MPEG2_CODEC_NAME) =>
+        {
+            DciContainer::Mpeg2Hd
+        }
         _ => DciContainer::NonStandard,
     };
 
@@ -1232,7 +1239,7 @@ pub fn check_resolution_compliance(info: &ResolutionInfo, mxf_path: &Path) -> Ve
 
     if !info.matches_dci_container {
         notes.push(Note {
-            severity: Severity::Warning,
+            severity: Severity::Error,
             code: Code::PictureInvalidResolution,
             message: format!(
                 "Non-standard DCI resolution: {}x{} (expected 2K Flat/Scope/Full or 4K)",
@@ -1245,7 +1252,7 @@ pub fn check_resolution_compliance(info: &ResolutionInfo, mxf_path: &Path) -> Ve
 
     if info.is_4k && info.width != 4096 && info.width != 3996 {
         notes.push(Note {
-            severity: Severity::Warning,
+            severity: Severity::Error,
             code: Code::PictureInvalidResolution,
             message: format!("4K content with non-standard width: {}", info.width),
             file,
@@ -1773,6 +1780,25 @@ mod tests {
         assert!(resolution.valid, "{resolution:?}");
         assert_eq!(resolution.width, CODESTREAM_SIZE);
         assert_eq!(resolution.height, CODESTREAM_SIZE);
+    }
+
+    #[test]
+    fn only_an_mpeg2_picture_can_be_1920_by_1080() {
+        let directory = tempfile::tempdir().unwrap();
+        for (codec, accepted) in [("mpeg2video", true), ("jpeg2000", false)] {
+            let path = directory.path().join(format!("{codec}.mxf"));
+            let written = std::process::Command::new("ffmpeg")
+                .args(["-v", "error", "-f", "lavfi", "-i"])
+                .arg("color=black:size=1920x1080:rate=24")
+                .args(["-frames:v", "2", "-c:v", codec])
+                .arg(&path)
+                .status()
+                .unwrap();
+            assert!(written.success());
+            let notes = check_resolution_compliance(&detect_resolution(&path), &path);
+            assert_eq!(notes.is_empty(), accepted, "{codec}: {notes:?}");
+            assert!(notes.iter().all(|note| note.severity == Severity::Error));
+        }
     }
 
     #[test]

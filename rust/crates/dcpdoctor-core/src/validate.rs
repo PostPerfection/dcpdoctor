@@ -19,6 +19,22 @@ const STANDARD_PICTURE_SIZES: &[(u32, u32)] = &[
     (4096, 2160), // 4K full container
 ];
 
+pub(crate) const MPEG2_PICTURE_SIZE: (u32, u32) = (1920, 1080);
+
+pub(crate) const VALID_CONTENT_KINDS: &[&str] = &[
+    "feature",
+    "trailer",
+    "test",
+    "teaser",
+    "rating",
+    "advertisement",
+    "short",
+    "transitional",
+    "psa",
+    "policy",
+    "episode",
+];
+
 fn is_standard_picture_size(width: u32, height: u32) -> bool {
     STANDARD_PICTURE_SIZES.contains(&(width, height))
 }
@@ -69,7 +85,7 @@ pub(crate) fn check_cpl_asset_hashes(
             if asset.hash.is_empty() {
                 if is_essence {
                     notes.push(
-                        Note::warning(
+                        Note::error(
                             Code::CplMissingHash,
                             format!(
                                 "Reel {} {kind} asset {} has no <Hash> in the CPL",
@@ -120,7 +136,7 @@ fn check_cpl_annotation_text(
     }
     if cpl.annotation.trim().is_empty() {
         return vec![
-            Note::warning(
+            Note::error(
                 Code::MissingRequiredElement,
                 "SMPTE CPL has no <AnnotationText>",
             )
@@ -166,7 +182,7 @@ fn check_pkl_annotation_text(
         return Vec::new();
     }
     vec![
-        Note::warning(
+        Note::error(
             Code::PklAnnotationTextMismatch,
             format!(
                 "PKL <AnnotationText> '{}' differs from its only CPL's <ContentTitleText> '{}'",
@@ -849,33 +865,21 @@ pub fn verify_dcp_with_progress(
         }
 
         // ContentKind validation (strict mode)
-        if opts.strict_smpte && !cpl.content_kind.is_empty() {
-            const VALID_CONTENT_KINDS: &[&str] = &[
-                "feature",
-                "trailer",
-                "test",
-                "teaser",
-                "rating",
-                "advertisement",
-                "short",
-                "transitional",
-                "psa",
-                "policy",
-                "episode",
-            ];
-            if !VALID_CONTENT_KINDS.contains(&cpl.content_kind.to_lowercase().as_str()) {
-                result.add(Note {
-                    severity: Severity::Error,
-                    code: Code::CplInvalidContentKind,
-                    message: format!(
-                        "Invalid ContentKind '{}' (expected one of: {})",
-                        cpl.content_kind,
-                        VALID_CONTENT_KINDS.join(", ")
-                    ),
-                    file: Some(cpl_path.clone()),
-                    line: 0,
-                });
-            }
+        if opts.strict_smpte
+            && !cpl.content_kind.is_empty()
+            && !VALID_CONTENT_KINDS.contains(&cpl.content_kind.to_lowercase().as_str())
+        {
+            result.add(Note {
+                severity: Severity::Error,
+                code: Code::CplInvalidContentKind,
+                message: format!(
+                    "Invalid ContentKind '{}' (expected one of: {})",
+                    cpl.content_kind,
+                    VALID_CONTENT_KINDS.join(", ")
+                ),
+                file: Some(cpl_path.clone()),
+                line: 0,
+            });
         }
 
         for reel in &cpl.reels {
@@ -1267,9 +1271,10 @@ pub fn verify_dcp_with_progress(
                 && pic.height > 0
                 && opts.strict_smpte
                 && !is_standard_picture_size(pic.width, pic.height)
+                && !(pic.is_mpeg2 && (pic.width, pic.height) == MPEG2_PICTURE_SIZE)
             {
                 result.add(Note {
-                    severity: Severity::Warning,
+                    severity: Severity::Error,
                     code: Code::PictureInvalidResolution,
                     message: format!(
                         "Non-standard picture resolution: {}x{}",
@@ -1312,7 +1317,7 @@ pub fn verify_dcp_with_progress(
             if let Some(ref snd) = mxf_info.sound {
                 if snd.sample_rate > 0 && snd.sample_rate != 48000 && snd.sample_rate != 96000 {
                     result.add(Note {
-                        severity: Severity::Warning,
+                        severity: Severity::Error,
                         code: Code::SoundInvalidSampleRate,
                         message: format!("Non-standard audio sample rate: {} Hz", snd.sample_rate),
                         file: Some(full_path.clone()),
@@ -1612,10 +1617,9 @@ mod tests {
         let result = verify_dcp(dir.path(), &VerifyOptions::default());
         for kind in ["picture", "sound"] {
             assert!(
-                result
-                    .notes
-                    .iter()
-                    .any(|n| n.code == Code::CplMissingHash && n.message.contains(kind)),
+                result.notes.iter().any(|n| n.code == Code::CplMissingHash
+                    && n.severity == Severity::Error
+                    && n.message.contains(kind)),
                 "an MXF-backed {kind} asset with no <Hash> must fire, got: {:?}",
                 result.notes
             );
@@ -1791,7 +1795,8 @@ mod tests {
         assert!(
             missing
                 .iter()
-                .any(|n| n.code == Code::PklAnnotationTextMismatch),
+                .any(|n| n.code == Code::PklAnnotationTextMismatch
+                    && n.severity == Severity::Error),
             "a PKL whose AnnotationText is not its only CPL's title must fire, got: {missing:?}"
         );
 

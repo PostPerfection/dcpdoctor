@@ -67,7 +67,7 @@ pub fn check_namespace_consistency(dir: &Path) -> Vec<Note> {
 
     if found_smpte && found_interop {
         notes.push(Note {
-            severity: Severity::Warning,
+            severity: Severity::Error,
             code: Code::SmpteNamespaceWrong,
             message: "Package contains both SMPTE and Interop namespaces".into(),
             file: Some(dir.to_path_buf()),

@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+### Changed
+- **Findings that are errors in DCP-o-matic's verifier are errors here**: they were warnings, so the package still passed. In SMPTE packages: no `<Hash>` on a CPL's track file, a PKL title that is not its only CPL's, no CPL AnnotationText, CompositionMetadataAsset, VersionNumber or ContentVersion, a language tag that is not RFC 5646, and a subtitle without Language. In every package: a reel under one second, a sample rate other than 48 or 96 kHz, a picture size or frame rate outside Bv2.1, an unknown ContentKind, an Interop font that is not in the package, and a codestream with the wrong code-block size, wavelet levels, bit depth or tile-parts. With `--strict`, a feature without FFMC or FFEC is an error too.
+- **64x64 code-blocks are an error**: only 32x32 is valid in a DCP.
+
 ### Fixed
+- **The studio checks accept every ST 429-7 ContentKind**: teaser, rating, policy and psa drew a non-standard ContentKind warning.
+- **MPEG-2 pictures at 1920x1080 are accepted**: the picture size check reported them as a non-standard DCI resolution.
 - **A subtitle or closed caption track shorter or longer than its reel is an error in SMPTE packages**: only sound and auxiliary data were compared with the picture, so a package DCP-o-matic's verifier rejects with "All assets in a reel do not have the same duration" passed. The code is `cpl_mismatched_durations`.
 - **Picture frames over 16 MiB are read**: a lossless UHD frame can be 40 MB, and the codestream scan, the bitrate measurement and the picture sample check stopped at 16 MiB. The read buffer now follows the picture size.
 - **ffprobe fields are read by name in the IMF platform checks**: ffprobe can list a stream twice, and the resolution and frame rate checks then read no value. The frame count after an extraction is read the same way.

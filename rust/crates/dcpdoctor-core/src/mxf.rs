@@ -13,6 +13,8 @@ pub struct PictureDescriptor {
     pub frame_rate_den: u32,
     pub bit_depth: u32,
     pub frame_count: u64,
+    #[serde(default)]
+    pub is_mpeg2: bool,
 }
 
 /// Sound descriptor from MXF.
@@ -243,6 +245,8 @@ pub struct MxfInfo {
     pub stream_probe_error: String,
 }
 
+pub(crate) const MPEG2_CODEC_NAME: &str = "mpeg2video";
+
 const MXF_HEADER_MAGIC_BYTES: u64 = 16;
 
 // track files run to tens of GB
@@ -322,6 +326,7 @@ pub fn read_mxf_info(path: &Path) -> MxfInfo {
                                 height: s["height"].as_u64().unwrap_or(0) as u32,
                                 frame_rate_num: num,
                                 frame_rate_den: den,
+                                is_mpeg2: s["codec_name"].as_str() == Some(MPEG2_CODEC_NAME),
                                 bit_depth: s["bits_per_raw_sample"]
                                     .as_str()
                                     .and_then(|b| b.parse().ok())
