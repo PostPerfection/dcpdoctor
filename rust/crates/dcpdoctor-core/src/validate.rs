@@ -1072,6 +1072,19 @@ pub fn verify_dcp_with_progress(
         ) {
             result.add(note);
         }
+        for note in crate::sound_labels::check_sound_labels(cpl_path, dcp.standard, &id_to_file) {
+            result.add(note);
+        }
+        if opts.scan_every_frame {
+            for note in crate::sound_labels::check_unlabelled_channels_are_silent(
+                cpl_path,
+                dcp.standard,
+                &id_to_file,
+                &content_keys,
+            ) {
+                result.add(note);
+            }
+        }
         for note in crate::validators::check_first_subtitle_timing(
             cpl_path,
             dcp.standard,

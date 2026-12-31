@@ -47,6 +47,7 @@ pub mod schema_validate;
 pub mod server;
 pub mod server_compatibility;
 pub mod signature;
+pub mod sound_labels;
 pub mod studio;
 pub mod subtitle;
 pub mod timeline;
@@ -183,6 +184,9 @@ pub enum Code {
     LoudnessExceedsLimit,
     MainSoundConfigInvalid,
     SoundChannelConfigInvalid,
+    SoundLabelMismatch,
+    SoundChannelNotIsdcf,
+    SoundChannelUnlabelled,
 
     // Subtitle
     SubtitleParseError,
@@ -361,6 +365,9 @@ impl Code {
             Code::LoudnessExceedsLimit => "loudness_exceeds_limit",
             Code::MainSoundConfigInvalid => "main_sound_config_invalid",
             Code::SoundChannelConfigInvalid => "sound_channel_config_invalid",
+            Code::SoundLabelMismatch => "sound_label_mismatch",
+            Code::SoundChannelNotIsdcf => "sound_channel_not_isdcf",
+            Code::SoundChannelUnlabelled => "sound_channel_unlabelled",
             Code::SubtitleParseError => "subtitle_parse_error",
             Code::SubtitleInvalidTiming => "subtitle_invalid_timing",
             Code::SubtitleFrameRateMismatch => "subtitle_frame_rate_mismatch",

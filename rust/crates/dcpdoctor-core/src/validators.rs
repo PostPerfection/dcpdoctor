@@ -1751,6 +1751,29 @@ const SOUND_CHANNEL_LABELS: &[&str] = &[
 /// Longest channel token ST 429-16 section 4.4.2.10 allows.
 const MAX_SOUND_CHANNEL_TOKEN_LEN: usize = 6;
 
+fn composition_metadata_asset(cpl: &str) -> Option<&str> {
+    let meta_re = regex_lite::Regex::new(
+        r"<(?:[\w-]+:)?CompositionMetadataAsset(?:\s[^>]*)?>([\s\S]*?)</(?:[\w-]+:)?CompositionMetadataAsset>",
+    )
+    .unwrap();
+    Some(meta_re.captures(cpl)?.get(1)?.as_str())
+}
+
+pub(crate) fn main_sound_configuration(cpl: &str) -> Option<String> {
+    extract_ns_tag(composition_metadata_asset(cpl)?, "MainSoundConfiguration")
+}
+
+pub(crate) fn sound_track_files(cpl: &str, id_to_file: &HashMap<String, PathBuf>) -> Vec<PathBuf> {
+    let sound_re = regex_lite::Regex::new(
+        r"<(?:[\w-]+:)?MainSound(?:\s[^>]*)?>([\s\S]*?)</(?:[\w-]+:)?MainSound>",
+    )
+    .unwrap();
+    sound_re
+        .captures_iter(cpl)
+        .filter_map(|block| asset_file(block.get(1)?.as_str(), id_to_file))
+        .collect()
+}
+
 /// Validate the SMPTE ST 429-16 MainSoundConfiguration in a CPL's
 /// CompositionMetadataAsset. Section 4.4.2.10 gives a grammar rather than a list
 /// of labels: a soundfield token, a '/', then channels separated by ',', each
@@ -1776,14 +1799,7 @@ pub fn check_main_sound_configuration(
 
     // act only where CompositionMetadataAsset is present; its absence is a
     // separate Bv2.1 concern handled elsewhere
-    let meta_re = regex_lite::Regex::new(
-        r"<(?:[\w-]+:)?CompositionMetadataAsset(?:\s[^>]*)?>([\s\S]*?)</(?:[\w-]+:)?CompositionMetadataAsset>",
-    )
-    .unwrap();
-    let Some(meta) = meta_re
-        .captures(&content)
-        .map(|c| c.get(1).unwrap().as_str())
-    else {
+    let Some(meta) = composition_metadata_asset(&content) else {
         return notes;
     };
 

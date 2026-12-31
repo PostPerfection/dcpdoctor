@@ -225,6 +225,52 @@ pub fn write_sound_track_channels(path: &Path, channels: u32, stretches: &[Sound
     writer.finalize().unwrap();
 }
 
+pub fn write_labelled_sound_track(
+    path: &Path,
+    channels: u32,
+    mca_labels: &str,
+    sounding_channel_numbers: &[usize],
+) {
+    let block_align = channels * BYTES_PER_SAMPLE;
+    let descriptor = asdcplib::pcm::AudioDescriptor {
+        edit_rate: Rational::new(FRAME_RATE as i32, 1),
+        audio_sampling_rate: Rational::new(SAMPLE_RATE as i32, 1),
+        locked: true,
+        channel_count: channels,
+        quantization_bits: BYTES_PER_SAMPLE * 8,
+        block_align,
+        avg_bps: SAMPLE_RATE * block_align,
+        linked_track_id: 0,
+        container_duration: FRAME_RATE,
+        channel_format: asdcplib::pcm::ChannelFormat::Cfg4,
+    };
+    let mut writer = asdcplib::pcm::MxfWriter::new();
+    writer
+        .open_write_mca(
+            path.to_str().unwrap(),
+            &writer_info(),
+            &descriptor,
+            mca_labels,
+            None,
+            HEADER_BYTES,
+        )
+        .unwrap();
+    let half_scale = ((FULL_SCALE_24_BIT / 2.0) as i32).to_le_bytes();
+    let sample_frame: Vec<u8> = (1..=channels as usize)
+        .flat_map(
+            |channel| match sounding_channel_numbers.contains(&channel) {
+                true => [half_scale[0], half_scale[1], half_scale[2]],
+                false => [0; BYTES_PER_SAMPLE as usize],
+            },
+        )
+        .collect();
+    let frame = sample_frame.repeat((SAMPLE_RATE / FRAME_RATE) as usize);
+    for _ in 0..FRAME_RATE {
+        writer.write_frame(&frame, None, None).unwrap();
+    }
+    writer.finalize().unwrap();
+}
+
 fn sample_amplitude(stretches: &[SoundStretch], seconds: f64) -> f64 {
     let mut start = 0.0;
     for stretch in stretches {

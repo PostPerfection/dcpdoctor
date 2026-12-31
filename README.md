@@ -48,6 +48,7 @@ DcpDoctor validates DCPs against SMPTE ST 429/ST 2067, Interop, and BV2.1 standa
 - **Silence detection**: Warns on channels below -80 dBFS
 - **Channel count**: Validates channel configuration
 - **MainSoundConfiguration (ST 429-16)**: Presence, the `<soundfield>/<channels>` grammar of section 4.4.2.10 (each channel `-` or one to six alphanumerics), and channel count matched against the sound MXF (flags garbage like `None`). A well-formed label outside the ST 428-12 and ISDCF set warns rather than failing the package
+- **Sound channel labels**: the track's MCA labels against the CPL's MainSoundConfiguration, labels off the ISDCF Doc 4 channel order (HI on 7, VI-N on 8, Lc and Rc on 9 and 10, Lrs and Rrs on 11 and 12), and sound on a channel with no label. The last one reads the whole sound track, and `--no-deep-j2k` skips it
 - **Quantization / block align**: 24-bit PCM and block-align check (default, `--no-mxf` skips)
 - **MCA labeling**: Multi-Channel Audio label presence check
 - **Audio sync drift**: Detects picture/sound duration mismatches per reel
