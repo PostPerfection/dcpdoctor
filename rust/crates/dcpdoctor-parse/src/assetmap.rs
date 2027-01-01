@@ -1,8 +1,7 @@
-use quick_xml::Reader;
 use quick_xml::events::Event;
 use serde::{Deserialize, Serialize};
 
-use crate::{local_name, local_name_end, strip_urn_uuid};
+use crate::{TextReader, local_name, local_name_end, strip_urn_uuid};
 
 /// A single asset entry in the ASSETMAP.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -31,7 +30,7 @@ pub struct AssetMap {
 
 /// Parse an ASSETMAP XML string.
 pub fn parse_assetmap(xml: &str) -> Option<AssetMap> {
-    let mut reader = Reader::from_str(xml);
+    let mut reader = TextReader::new(xml);
 
     let mut am = AssetMap::default();
     let mut in_asset = false;

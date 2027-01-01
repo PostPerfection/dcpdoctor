@@ -4,10 +4,12 @@ mod assetmap;
 mod cpl;
 pub mod j2k;
 mod pkl;
+mod text_reader;
 
 pub use assetmap::{Asset, AssetMap, parse_assetmap};
 pub use cpl::{Cpl, Reel, ReelAsset, parse_cpl};
 pub use pkl::{Pkl, PklAsset, parse_pkl};
+pub use text_reader::TextReader;
 
 /// Strip "urn:uuid:" prefix from UUID strings.
 pub fn strip_urn_uuid(s: &str) -> String {

@@ -968,7 +968,7 @@ pub(crate) fn read_pkls(imp_dir: &Path) -> Vec<(PathBuf, Pkl)> {
 /// Parse asset ID→path mapping from an ASSETMAP.xml.
 fn parse_assetmap_paths(xml: &str) -> HashMap<String, String> {
     let mut map = HashMap::new();
-    let mut reader = Reader::from_str(xml);
+    let mut reader = dcpdoctor_parse::TextReader::new(xml);
     let mut in_asset = false;
     let mut current_id = String::new();
     let mut current_path = String::new();
@@ -1023,7 +1023,7 @@ fn parse_assetmap_paths(xml: &str) -> HashMap<String, String> {
 
 /// Extract the CPL Id from XML.
 fn extract_cpl_id(xml: &str) -> String {
-    let mut reader = Reader::from_str(xml);
+    let mut reader = dcpdoctor_parse::TextReader::new(xml);
     let mut in_cpl = false;
     let mut looking_for_id = false;
 

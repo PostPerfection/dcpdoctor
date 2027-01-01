@@ -1,6 +1,5 @@
 /// Subtitle/timed text validation (SMPTE ST 428-7 DCST and Interop).
 use crate::{Code, Note, Severity, Standard};
-use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -244,7 +243,7 @@ fn namespace_declarations(e: &BytesStart) -> usize {
 }
 
 fn check_structure(xml: &str, file: &Path, standard: Standard, notes: &mut Vec<Note>) {
-    let mut reader = Reader::from_str(xml);
+    let mut reader = dcpdoctor_parse::TextReader::new(xml);
     let mut scan = Scan::default();
 
     loop {
@@ -570,6 +569,7 @@ struct GlyphScan {
     capture_urn_for: Option<String>,
     cur_time: Option<String>,
     cur_spot: String,
+    in_image: bool,
     usage: HashMap<(String, char), Usage>,
 }
 
@@ -616,6 +616,8 @@ impl GlyphScan {
                 self.cur_spot = attr(e, "SpotNumber").unwrap_or_default();
                 self.cur_time = attr(e, "TimeIn");
             }
+            // a SMPTE Image has the uuid of its picture as text
+            "Image" => self.in_image = !empty,
             _ => {}
         }
     }
@@ -629,6 +631,7 @@ impl GlyphScan {
                 self.cur_time = None;
                 self.cur_spot.clear();
             }
+            "Image" => self.in_image = false,
             _ => {}
         }
     }
@@ -641,6 +644,9 @@ impl GlyphScan {
             {
                 f.urn = Some(t.to_string());
             }
+            return;
+        }
+        if self.in_image {
             return;
         }
         let (Some(time), Some(font)) = (self.cur_time.clone(), self.active_font()) else {
@@ -868,7 +874,7 @@ fn split_ctx(
 /// this the resource id and requires the MXF descriptor to repeat it. Reads the
 /// first `Id` element, which in both DCST and DCSubtitle is the document's own.
 pub fn document_id(xml: &str) -> Option<[u8; 16]> {
-    let mut reader = Reader::from_str(xml);
+    let mut reader = dcpdoctor_parse::TextReader::new(xml);
     let mut in_id = false;
     loop {
         match reader.read_event() {
@@ -905,7 +911,7 @@ fn parse_urn_uuid(urn: &str) -> Option<[u8; 16]> {
 }
 
 fn scan_glyphs(xml: &str) -> GlyphScan {
-    let mut reader = Reader::from_str(xml);
+    let mut reader = dcpdoctor_parse::TextReader::new(xml);
     let mut scan = GlyphScan::default();
     loop {
         match reader.read_event() {
@@ -1388,6 +1394,22 @@ pub(crate) mod tests {
 </dcst:SubtitleReel>"#
         );
         write_tmp(&doc)
+    }
+
+    #[test]
+    fn the_uuid_of_an_image_is_not_subtitle_text() {
+        let xml = "<dcst:SubtitleReel xmlns:dcst=\"http://www.smpte-ra.org/schemas/428-7/2010/DCST\">\
+            <dcst:LoadFont ID=\"f\">urn:uuid:11111111-2222-4333-8444-555555555555</dcst:LoadFont>\
+            <dcst:SubtitleList><dcst:Font ID=\"f\"><dcst:Subtitle SpotNumber=\"1\" \
+            TimeIn=\"00:00:05:00\" TimeOut=\"00:00:06:00\">\
+            <dcst:Image>urn:uuid:66666666-7777-4888-9999-aaaaaaaaaaaa</dcst:Image>\
+            <dcst:Text>Z</dcst:Text></dcst:Subtitle></dcst:Font></dcst:SubtitleList></dcst:SubtitleReel>";
+        let used: Vec<char> = scan_glyphs(xml)
+            .usage
+            .into_keys()
+            .map(|(_, character)| character)
+            .collect();
+        assert_eq!(used, ['Z']);
     }
 
     #[test]

@@ -279,14 +279,13 @@ enum DigestElement {
 /// `<ContentAuthenticator>`. Element names are matched on their local name, so
 /// a namespace-prefixed document reads the same as a bare one.
 fn extract_digests(xml: &str) -> KdmDigests {
-    use quick_xml::Reader;
     use quick_xml::events::Event;
 
     let local_name = |name: quick_xml::name::QName| {
         String::from_utf8_lossy(name.local_name().as_ref()).into_owned()
     };
 
-    let mut reader = Reader::from_str(xml);
+    let mut reader = dcpdoctor_parse::TextReader::new(xml);
     let mut digests = KdmDigests::default();
     let mut device_list_depth: u32 = 0;
     let mut collecting: Option<DigestElement> = None;

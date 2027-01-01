@@ -7,6 +7,8 @@
 - **64x64 code-blocks are an error**: only 32x32 is valid in a DCP.
 
 ### Fixed
+- **An image subtitle draws no missing glyph warnings**: the UUID in a SMPTE `Image` was checked against the font as if it were subtitle text.
+- **Escaped characters in XML text are read**: text was split at every `&amp;`, `&apos;` or `&#39;` and the character was lost. A 33 character caption line with an `&apos;` passed the 32 character limit, and a title such as `Tom &amp; Jerry` was read as `Jerry`.
 - **The studio checks accept every ST 429-7 ContentKind**: teaser, rating, policy and psa drew a non-standard ContentKind warning.
 - **MPEG-2 pictures at 1920x1080 are accepted**: the picture size check reported them as a non-standard DCI resolution.
 - **A subtitle or closed caption track shorter or longer than its reel is an error in SMPTE packages**: only sound and auxiliary data were compared with the picture, so a package DCP-o-matic's verifier rejects with "All assets in a reel do not have the same duration" passed. The code is `cpl_mismatched_durations`.

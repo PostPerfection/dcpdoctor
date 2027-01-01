@@ -41,7 +41,7 @@ pub fn parse_imf_cpl(xml: &str) -> Result<ImfCpl, String> {
     cpl.application = detect_application(&cpl.namespaces, xml);
 
     // Full parse
-    let mut reader = Reader::from_str(xml);
+    let mut reader = dcpdoctor_parse::TextReader::new(xml);
     let mut tag_stack: Vec<String> = Vec::new();
     let mut current_vt: Option<VirtualTrack> = None;
     let mut current_resource: Option<TrackResource> = None;
@@ -463,7 +463,7 @@ pub fn parse_edit_rate(s: &str) -> (u32, u32) {
 /// assets than it does.
 pub fn parse_assetmap_ids(xml: &str) -> Result<std::collections::HashSet<String>, String> {
     let mut ids = std::collections::HashSet::new();
-    let mut reader = Reader::from_str(xml);
+    let mut reader = dcpdoctor_parse::TextReader::new(xml);
     let mut in_id = false;
 
     loop {

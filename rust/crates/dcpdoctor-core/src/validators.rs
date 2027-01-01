@@ -2447,10 +2447,9 @@ fn content_notes(
 /// Parse a subtitle/caption reel into cues, treating each `<Text>` element as one
 /// displayed line (text of nested formatting elements is concatenated).
 fn parse_timed_text_cues(xml: &str, standard: Standard, fps: f64) -> Vec<Cue> {
-    use quick_xml::Reader;
     use quick_xml::events::Event;
 
-    let mut reader = Reader::from_str(xml);
+    let mut reader = dcpdoctor_parse::TextReader::new(xml);
     let mut cues = Vec::new();
     let mut cur: Option<Cue> = None;
     let mut text_depth: u32 = 0; // >0 while inside a <Text>
@@ -2516,10 +2515,9 @@ fn parse_timed_text_cues(xml: &str, standard: Standard, fps: f64) -> Vec<Cue> {
 /// Text of the first element with this local name. Subtitle documents carry a
 /// namespace prefix, which the plain `<tag>` search cannot see through.
 fn element_text(xml: &str, name: &str) -> Option<String> {
-    use quick_xml::Reader;
     use quick_xml::events::Event;
 
-    let mut reader = Reader::from_str(xml);
+    let mut reader = dcpdoctor_parse::TextReader::new(xml);
     let mut wanted = false;
     loop {
         match reader.read_event() {
@@ -4207,6 +4205,24 @@ mod tests {
                 .iter()
                 .any(|n| n.code == Code::ClosedCaptionLineLength && n.severity == Severity::Error)
         );
+    }
+
+    #[test]
+    fn an_escaped_character_counts_as_one() {
+        for (letters, too_long) in [(31, false), (32, true)] {
+            for apostrophe in ["'", "&apos;", "&#39;"] {
+                let line = format!("{apostrophe}{}", "a".repeat(letters));
+                let xml = reel_of(&cue("00:00:05:000", "00:00:07:000", &[&line]));
+                let (cpl, _d, map) = tt_case("ClosedCaption", &xml);
+                assert_eq!(
+                    content(cpl.path(), &map)
+                        .iter()
+                        .any(|n| n.code == Code::ClosedCaptionLineLength),
+                    too_long,
+                    "{line}"
+                );
+            }
+        }
     }
 
     #[test]

@@ -1,9 +1,8 @@
-use quick_xml::NsReader;
 use quick_xml::events::Event;
 use quick_xml::name::ResolveResult;
 use serde::{Deserialize, Serialize};
 
-use crate::{local_name, local_name_end, root_is, strip_urn_uuid};
+use crate::{TextReader, local_name, local_name_end, root_is, strip_urn_uuid};
 
 /// The namespace an element resolved to, empty when it is bound to none or to
 /// an undeclared prefix.
@@ -62,7 +61,7 @@ pub fn parse_pkl(xml: &str) -> Option<Pkl> {
         return None;
     }
 
-    let mut reader = NsReader::from_str(xml);
+    let mut reader = TextReader::new(xml);
     let mut pkl = Pkl::default();
     let mut in_asset = false;
     let mut current_asset = PklAsset::default();
@@ -71,8 +70,9 @@ pub fn parse_pkl(xml: &str) -> Option<Pkl> {
     let mut depth = 0usize;
 
     loop {
-        match reader.read_resolved_event() {
-            Ok((ns, Event::Start(e))) => {
+        match reader.read_event() {
+            Ok(Event::Start(e)) => {
+                let ns = reader.resolve_element(e.name());
                 depth += 1;
                 let name = local_name(&e);
                 match name.as_str() {
@@ -90,14 +90,15 @@ pub fn parse_pkl(xml: &str) -> Option<Pkl> {
                     _ => current_tag = name,
                 }
             }
-            Ok((ns, Event::Empty(e))) => {
+            Ok(Event::Empty(e)) => {
                 if in_asset && local_name(&e) == "HashAlgorithm" {
+                    let ns = reader.resolve_element(e.name());
                     current_asset.hash_algorithm =
                         crate::attribute(&e, "Algorithm").unwrap_or_default();
                     current_asset.hash_algorithm_namespace = resolved_namespace(ns);
                 }
             }
-            Ok((_, Event::End(e))) => {
+            Ok(Event::End(e)) => {
                 depth = depth.saturating_sub(1);
                 let name = local_name_end(&e);
                 if name == "Asset" && in_asset {
@@ -110,7 +111,7 @@ pub fn parse_pkl(xml: &str) -> Option<Pkl> {
                 }
                 current_tag.clear();
             }
-            Ok((_, Event::Text(e))) => {
+            Ok(Event::Text(e)) => {
                 let text = crate::text_of(&e);
                 if text.is_empty() {
                     continue;
@@ -140,7 +141,7 @@ pub fn parse_pkl(xml: &str) -> Option<Pkl> {
                     }
                 }
             }
-            Ok((_, Event::Eof)) => break,
+            Ok(Event::Eof) => break,
             Err(_) => return None,
             _ => {}
         }
@@ -171,6 +172,12 @@ mod tests {
     </Asset>
   </AssetList>
 </PackingList>"#;
+
+    #[test]
+    fn an_escaped_character_does_not_cut_the_title() {
+        let xml = PKL.replace("pkl note", "Tom &amp; Jerry&apos;s cut");
+        assert_eq!(parse_pkl(&xml).unwrap().annotation, "Tom & Jerry's cut");
+    }
 
     #[test]
     fn test_parse_pkl() {

@@ -1,8 +1,7 @@
-use quick_xml::Reader;
 use quick_xml::events::Event;
 use serde::{Deserialize, Serialize};
 
-use crate::{local_name, local_name_end, root_is, strip_urn_uuid};
+use crate::{TextReader, local_name, local_name_end, root_is, strip_urn_uuid};
 
 /// A reel essence reference (picture, sound, subtitle or closed caption).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -61,7 +60,7 @@ pub fn parse_cpl(xml: &str) -> Option<Cpl> {
         return None;
     }
 
-    let mut reader = Reader::from_str(xml);
+    let mut reader = TextReader::new(xml);
     let mut cpl = Cpl::default();
     let mut in_reel = false;
     let mut in_main_picture = false;
